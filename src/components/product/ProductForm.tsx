@@ -14,13 +14,21 @@ interface ProductFormProps {
   onCancel: () => void;
 }
 
-const initialForm: CreateProductDto = {
+type ProductFormData = Omit<
+  CreateProductDto,
+  "price" | "stock" | "year" | "album"
+> & {
+  price: string;
+  stock: string;
+  year: string;
+};
+
+const initialForm: ProductFormData = {
   name: "",
-  album: "",
   description: "",
-  price: 0,
-  stock: 0,
-  year: new Date().getFullYear(),
+  price: "",
+  stock: "",
+  year: "",
   format: "VINYL",
   recordLabel: "",
   catalogCode: "",
@@ -30,7 +38,7 @@ const initialForm: CreateProductDto = {
 };
 
 export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
-  const [form, setForm] = useState<CreateProductDto>(initialForm);
+  const [form, setForm] = useState<ProductFormData>(initialForm);
   const [artists, setArtists] = useState<Option[]>([]);
   const [genres, setGenres] = useState<Option[]>([]);
   const [categories, setCategories] = useState<Option[]>([]);
@@ -124,7 +132,7 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
 
     setForm((previous) => ({
       ...previous,
-      [name]: ["price", "stock", "year"].includes(name) ? Number(value) : value,
+      [name]: value,
     }));
   }
 
@@ -172,10 +180,29 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
       return;
     }
 
+    if (!form.name.trim()) {
+      setError("Debes ingresar el nombre del disco.");
+      return;
+    }
+
+    if (form.price === "" || form.stock === "") {
+      setError("Debes ingresar el precio y las existencias.");
+      return;
+    }
+
     try {
       setSaving(true);
 
-      await createProduct(form, image);
+      const productData: CreateProductDto = {
+        ...form,
+        name: form.name.trim(),
+        album: form.name.trim(),
+        price: Number(form.price),
+        stock: Number(form.stock),
+        year: form.year === "" ? undefined : Number(form.year),
+      };
+
+      await createProduct(productData, image);
 
       onSuccess();
     } catch (err) {
@@ -211,28 +238,16 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div>
+        <div className="md:col-span-2">
           <label htmlFor="name" className={labelClass}>
-            Nombre del disco
+            Nombre del disco / Álbum
           </label>
+
           <input
             id="name"
             name="name"
+            placeholder="Ej. Thriller"
             value={form.name}
-            onChange={handleChange}
-            className={inputClass}
-            required
-          />
-        </div>
-
-        <div>
-          <label htmlFor="album" className={labelClass}>
-            Álbum
-          </label>
-          <input
-            id="album"
-            name="album"
-            value={form.album}
             onChange={handleChange}
             className={inputClass}
             required
@@ -331,12 +346,15 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
           <label htmlFor="price" className={labelClass}>
             Precio ($)
           </label>
+
           <input
             id="price"
             name="price"
             type="number"
+            inputMode="decimal"
             min="0.01"
             step="0.01"
+            placeholder="Ej. 25.50"
             value={form.price}
             onChange={handleChange}
             className={inputClass}
@@ -348,12 +366,15 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
           <label htmlFor="stock" className={labelClass}>
             Existencias
           </label>
+
           <input
             id="stock"
             name="stock"
             type="number"
+            inputMode="numeric"
             min="0"
             step="1"
+            placeholder="Ej. 5"
             value={form.stock}
             onChange={handleChange}
             className={inputClass}
@@ -365,16 +386,19 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
           <label htmlFor="year" className={labelClass}>
             Año
           </label>
+
           <input
             id="year"
             name="year"
             type="number"
+            inputMode="numeric"
             min="1900"
-            max={new Date().getFullYear() + 1}
+            max={new Date().getFullYear()}
+            step="1"
+            placeholder="Ej. 1982"
             value={form.year}
             onChange={handleChange}
             className={inputClass}
-            required
           />
         </div>
 
@@ -388,7 +412,6 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
             value={form.recordLabel}
             onChange={handleChange}
             className={inputClass}
-            required
           />
         </div>
 
@@ -402,7 +425,6 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
             value={form.catalogCode}
             onChange={handleChange}
             className={inputClass}
-            required
           />
         </div>
 
@@ -417,7 +439,6 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
             onChange={handleChange}
             rows={4}
             className={inputClass}
-            required
           />
         </div>
       </div>
