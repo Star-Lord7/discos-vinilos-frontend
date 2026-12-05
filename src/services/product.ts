@@ -7,7 +7,7 @@ export interface CreateProductDto {
   description: string;
   price: number;
   stock: number;
-  year: number;
+  year?: number;
   format: string;
   recordLabel: string;
   catalogCode: string;
