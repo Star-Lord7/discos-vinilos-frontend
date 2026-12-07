@@ -17,16 +17,19 @@ export interface Product {
   catalogCode: string | null;
   active: boolean;
   images: ProductImage[];
+
   category: {
-    id?: string;
+    id: string;
     name: string;
   };
+
   artist: {
-    id?: string;
+    id: string;
     name: string;
   };
+
   genre: {
-    id?: string;
+    id: string;
     name: string;
   };
 }

@@ -1,5 +1,6 @@
 import { api } from "../api/axios";
 import type { Product } from "../interface/product.interface";
+export type UpdateProductDto = Partial<CreateProductDto>;
 
 export interface CreateProductDto {
   name: string;
@@ -54,12 +55,42 @@ export async function createProduct(data: CreateProductDto, image: File) {
   const formData = new FormData();
 
   Object.entries(data).forEach(([key, value]) => {
-    formData.append(key, String(value));
+    if (value !== undefined && value !== null) {
+      formData.append(key, String(value));
+    }
   });
 
   formData.append("image", image);
 
   const response = await api.post("/products", formData);
+
+  return response.data;
+}
+
+export async function updateProduct(
+  id: string,
+  product: UpdateProductDto,
+  image?: File,
+) {
+  const formData = new FormData();
+
+  Object.entries(product).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      formData.append(key, String(value));
+    }
+  });
+
+  if (image) {
+    formData.append("image", image);
+  }
+
+  const response = await api.patch(`/products/${id}`, formData);
+
+  return response.data;
+}
+
+export async function deleteProduct(id: string) {
+  const response = await api.delete(`/products/${id}`);
 
   return response.data;
 }

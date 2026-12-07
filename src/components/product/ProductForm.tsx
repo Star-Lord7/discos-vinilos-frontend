@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { createProduct, type CreateProductDto } from "../../services/product";
+import {
+  createProduct,
+  updateProduct,
+  type CreateProductDto,
+} from "../../services/product";
 import { getCategories, getGenresByCategory } from "../../services/category";
 import { getArtists } from "../../services/artist";
 import FormSelect from "../ui/FormSelect";
+import type { Product } from "../../interface/product.interface";
+import { getProductImageUrl } from "../../utils/productImage";
 
 interface Option {
   id: string;
@@ -10,6 +16,7 @@ interface Option {
 }
 
 interface ProductFormProps {
+  product?: Product;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -37,15 +44,48 @@ const initialForm: ProductFormData = {
   genreId: "",
 };
 
-export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
-  const [form, setForm] = useState<ProductFormData>(initialForm);
+export default function ProductForm({
+  product,
+  onSuccess,
+  onCancel,
+}: ProductFormProps) {
+  const isEditing = Boolean(product);
+
+  const [form, setForm] = useState<ProductFormData>(() => {
+    if (!product) {
+      return { ...initialForm };
+    }
+
+    return {
+      name: product.name,
+      description: product.description ?? "",
+      price: String(product.price),
+      stock: String(product.stock),
+      year: product.year?.toString() ?? "",
+      format: product.format,
+      recordLabel: product.recordLabel ?? "",
+      catalogCode: product.catalogCode ?? "",
+      categoryId: product.category.id,
+      artistId: product.artist.id,
+      genreId: product.genre.id,
+    };
+  });
   const [artists, setArtists] = useState<Option[]>([]);
   const [genres, setGenres] = useState<Option[]>([]);
   const [categories, setCategories] = useState<Option[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [saving, setSaving] = useState(false);
   const [image, setImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(() => {
+    if (!product) {
+      return null;
+    }
+
+    const primaryImage =
+      product.images?.find((image) => image.isPrimary) ?? product.images?.[0];
+
+    return getProductImageUrl(primaryImage?.url) ?? null;
+  });
   const [error, setError] = useState<string | null>(null);
 
   const previewUrlRef = useRef<string | null>(null);
@@ -175,7 +215,8 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
     event.preventDefault();
     setError(null);
 
-    if (!image) {
+    // La imagen solamente es obligatoria al crear
+    if (!product && !image) {
       setError("Debes seleccionar una imagen para el disco.");
       return;
     }
@@ -187,6 +228,11 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
 
     if (form.price === "" || form.stock === "") {
       setError("Debes ingresar el precio y las existencias.");
+      return;
+    }
+
+    if (!form.artistId || !form.categoryId || !form.genreId) {
+      setError("Debes seleccionar un artista, una categoría y un género.");
       return;
     }
 
@@ -202,14 +248,25 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
         year: form.year === "" ? undefined : Number(form.year),
       };
 
-      await createProduct(productData, image);
+      if (product) {
+        // Modo edición
+        await updateProduct(product.id, productData, image ?? undefined);
+      } else if (image) {
+        // Modo creación
+        await createProduct(productData, image);
+      }
 
       onSuccess();
     } catch (err) {
-      console.error("Error creando el disco:", err);
+      console.error(
+        isEditing ? "Error actualizando el disco:" : "Error creando el disco:",
+        err,
+      );
 
       setError(
-        "No se pudo registrar el disco. Verifica los datos e inténtalo nuevamente.",
+        isEditing
+          ? "No se pudo actualizar el disco. Inténtalo nuevamente."
+          : "No se pudo registrar el disco. Verifica los datos e inténtalo nuevamente.",
       );
     } finally {
       setSaving(false);
@@ -284,6 +341,8 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
             options={categories}
             placeholder="Selecciona una categoría"
             onChange={(value) => {
+              if (value === form.categoryId) return;
+
               setGenres([]);
 
               setForm((previous) => ({
@@ -474,12 +533,19 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
               accept="image/jpeg,image/png,image/webp"
               onChange={handleImageChange}
               className="block w-full text-sm text-zinc-600
-          file:mr-4 file:rounded-lg file:border-0
-          file:bg-orange-100 file:px-4 file:py-2
-          file:font-medium file:text-orange-700
-          hover:file:bg-orange-200"
-              required
+    file:mr-4 file:rounded-lg file:border-0
+    file:bg-orange-100 file:px-4 file:py-2
+    file:font-medium file:text-orange-700
+    hover:file:bg-orange-200"
+              required={!isEditing}
             />
+
+            {isEditing && !image && (
+              <p className="text-sm text-zinc-500 mt-3">
+                Si no seleccionas una nueva imagen, se conservará la portada
+                actual del disco.
+              </p>
+            )}
 
             <p className="text-xs text-zinc-500 mt-3">
               Formatos permitidos: JPG, PNG y WEBP. Tamaño máximo: 5 MB.
@@ -498,7 +564,8 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-zinc-300 px-5 py-3 text-zinc-700 hover:bg-zinc-100 transition"
+          disabled={saving}
+          className="rounded-lg border border-zinc-300 px-5 py-3 text-zinc-700 hover:bg-zinc-100 transition disabled:opacity-50"
         >
           Cancelar
         </button>
@@ -508,7 +575,13 @@ export default function ProductForm({ onSuccess, onCancel }: ProductFormProps) {
           disabled={saving}
           className="rounded-lg bg-orange-600 px-5 py-3 font-medium text-white hover:bg-orange-700 disabled:opacity-60 transition"
         >
-          {saving ? "Guardando..." : "Guardar disco"}
+          {saving
+            ? isEditing
+              ? "Actualizando..."
+              : "Guardando..."
+            : isEditing
+              ? "Guardar cambios"
+              : "Guardar disco"}
         </button>
       </div>
     </form>
