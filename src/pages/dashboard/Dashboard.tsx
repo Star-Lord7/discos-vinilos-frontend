@@ -15,16 +15,16 @@ const sections = [
     icon: "♫",
   },
   {
-    title: "Géneros",
-    description: "Organiza los discos según su género musical.",
-    path: "/dashboard/genres",
-    icon: "♪",
-  },
-  {
     title: "Categorías",
     description: "Organiza y administra las categorías del catálogo.",
     path: "/dashboard/categories",
     icon: "▤",
+  },
+  {
+    title: "Géneros",
+    description: "Organiza los discos según su género musical.",
+    path: "/dashboard/genres",
+    icon: "♪",
   },
 ];
 

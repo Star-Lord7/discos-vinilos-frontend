@@ -4,8 +4,8 @@ const menuItems = [
   { name: "Resumen", path: "/dashboard", icon: "⌂" },
   { name: "Discos", path: "/dashboard/products", icon: "◉" },
   { name: "Artistas", path: "/dashboard/artists", icon: "♫" },
-  { name: "Géneros", path: "/dashboard/genres", icon: "♪" },
   { name: "Categorías", path: "/dashboard/categories", icon: "▤" },
+  { name: "Géneros", path: "/dashboard/genres", icon: "♪" },
 ];
 
 interface SidebarProps {
