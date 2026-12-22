@@ -1,35 +1,59 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+import { isAxiosError } from "axios";
 import type { Category } from "../interface/category.interface";
 import { getCategories } from "../services/category";
 
 export default function useCategories() {
   const [categories, setCategories] = useState<Category[]>([]);
+
   const [loading, setLoading] = useState(true);
+
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        setLoading(true);
-
-        const data = await getCategories();
-
+  const fetchCategories = useCallback(() => {
+    return getCategories()
+      .then((data) => {
         setCategories(data);
-      } catch (error) {
-        console.error("Error loading categories:", error);
+        setError(null);
+      })
+      .catch((err) => {
+        console.error("Error obteniendo categorías:", err);
 
-        setError("No se pudieron cargar las categorías.");
-      } finally {
+        if (isAxiosError(err)) {
+          const message = err.response?.data?.message;
+
+          setError(
+            Array.isArray(message)
+              ? message.join(" | ")
+              : typeof message === "string"
+                ? message
+                : "No se pudieron cargar las categorías.",
+          );
+        } else {
+          setError("Ocurrió un error inesperado.");
+        }
+      })
+      .finally(() => {
         setLoading(false);
-      }
-    };
-
-    loadCategories();
+      });
   }, []);
+
+  useEffect(() => {
+    void fetchCategories();
+  }, [fetchCategories]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError(null);
+
+    return fetchCategories();
+  }, [fetchCategories]);
 
   return {
     categories,
     loading,
     error,
+    reload,
   };
 }
